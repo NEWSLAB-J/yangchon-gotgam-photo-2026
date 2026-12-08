@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2a170c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="곶감 포토">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<title>2026 양촌곶감축제 포토존</title>
+<style>
+  :root {
+    --bg: #1f120a; --panel: #2e1b0f; --line: #5a3a22; --gold: #d9a441;
+    --cream: #fbecc8; --orange: #e8792b; --muted: #c8b394;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--cream);
+    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif; }
+  body { padding: env(safe-area-inset-top) 16px calc(24px + env(safe-area-inset-bottom)); max-width: 720px; margin: 0 auto; }
+  header { text-align: center; padding: 18px 0 8px; }
+  header .year { color: var(--gold); letter-spacing: .3em; font-size: 13px; }
+  header h1 { margin: 4px 0 0; font-size: 26px; font-family: "Nanum Myeongjo", "AppleMyungjo", "Batang", serif; }
+  h2 { font-size: 15px; color: var(--muted); font-weight: 600; margin: 22px 0 10px; }
+  h2 b { color: var(--cream); }
+
+  .frames { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  @media (max-width: 420px) { .frames { grid-template-columns: repeat(2, 1fr); } }
+  .frame { background: var(--panel); border: 2px solid transparent; border-radius: 12px; padding: 6px;
+    text-align: center; cursor: pointer; color: inherit; font: inherit; }
+  .frame img { width: 100%; aspect-ratio: 2/3; object-fit: cover; border-radius: 6px; display: block; }
+  .frame .n { font-size: 13px; font-weight: 700; margin-top: 6px; }
+  .frame .t { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .frame[aria-pressed="true"] { border-color: var(--gold); background: #3a2313; }
+
+  .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+  .btn { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 56px;
+    border-radius: 14px; border: 0; font: inherit; font-size: 17px; font-weight: 700; cursor: pointer; }
+  .btn.primary { background: var(--orange); color: #fff; }
+  .btn.secondary { background: var(--panel); color: var(--cream); border: 1px solid var(--line); }
+  .btn.small { min-height: 46px; font-size: 15px; }
+  .btn:disabled { opacity: .5; }
+  input[type=file] { display: none; }
+
+  .results { display: grid; gap: 18px; margin-top: 6px; }
+  .card { background: var(--panel); border-radius: 16px; padding: 12px; }
+  .card canvas { width: 100%; height: auto; display: block; border-radius: 6px; touch-action: none; background: #fff; }
+  .card .hint { font-size: 12px; color: var(--muted); text-align: center; margin: 8px 0; }
+  .card .row { display: grid; grid-template-columns: 1fr 1fr 56px; gap: 8px; }
+  .card .del { background: transparent; border: 1px solid var(--line); color: var(--muted); }
+  .bulk { margin-top: 14px; }
+  .empty { text-align: center; color: var(--muted); font-size: 14px; padding: 18px 0 6px; line-height: 1.6; }
+  .busy { position: fixed; inset: 0; background: rgba(20,10,5,.7); display: none; align-items: center;
+    justify-content: center; font-size: 18px; z-index: 10; }
+  .busy.on { display: flex; }
+  details { margin-top: 28px; background: var(--panel); border-radius: 12px; padding: 12px 14px; font-size: 14px; line-height: 1.6; }
+  details summary { font-weight: 700; cursor: pointer; }
+  details ol { padding-left: 20px; margin: 8px 0 0; }
+
+  /* 인화: 결과 사진 한 장만 4x6에 꽉 차게 */
+  #print { display: none; }
+  @media print {
+    @page { size: 4in 6in; margin: 0; }
+    body { padding: 0; margin: 0; background: #fff; max-width: none; }
+    body > *:not(#print) { display: none !important; }
+    #print { display: block; }
+    #print img { width: 4in; height: 6in; display: block; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="year">2026</div>
+  <h1>양촌곶감축제 포토존</h1>
+</header>
+
+<h2><b>1.</b> 프레임을 고르세요</h2>
+<div class="frames" id="frames"></div>
+
+<h2><b>2.</b> 사진을 찍거나 고르세요</h2>
+<div class="actions">
+  <button class="btn primary" id="shoot">📷 사진 찍기</button>
+  <button class="btn secondary" id="pick">🖼️ 앨범 (여러 장)</button>
+</div>
+<input type="file" id="camera" accept="image/*" capture="environment">
+<input type="file" id="album" accept="image/*" multiple>
+
+<h2><b>3.</b> 위치를 맞추고 인화하세요</h2>
+<div class="results" id="results"></div>
+<div class="empty" id="empty">사진을 넣으면 여기에 프레임이 씌워져 나와요.<br>사진을 손가락으로 밀어 위치를 맞출 수 있어요.</div>
+<div class="bulk" id="bulk" hidden>
+  <button class="btn secondary small" id="shareAll" style="width:100%">⬇️ 모두 저장·공유</button>
+</div>
+
+<details>
+  <summary>프린터 연결 방법 (캐논 셀피 CP1500)</summary>
+  <ol>
+    <li>프린터를 켜고 와이파이 설정에서 <b>직접 연결</b>을 고릅니다. 화면에 나온 와이파이 이름(SELPHY-…)과 비밀번호를 확인합니다.</li>
+    <li>폰 와이파이에서 그 이름을 골라 연결합니다. "인터넷 없음"이 떠도 그대로 둡니다.</li>
+    <li>이 페이지에서 <b>🖨️ 인화</b>를 누르고 프린터로 SELPHY를 고릅니다.
+      <br>· 아이폰: 프린트 화면이 바로 뜹니다(AirPrint).
+      <br>· 삼성폰: 인쇄 화면에서 프린터 선택 → SELPHY. 안 보이면 <b>공유</b>로 캐논 'SELPHY Photo Layout' 앱에 보냅니다.</li>
+  </ol>
+</details>
+
+<div id="print"><img alt=""></div>
+<div class="busy" id="busy">사진을 준비하고 있어요…</div>
+
+<script src="frames.js"></script>
+<script>
+(() => {
+  const OUT_W = 1200, OUT_H = 1800;      // 4x6 인치, 300dpi
+  const SRC_MAX = 2400;                  // 원본 사진은 긴 변 2400px로 줄여 둔다(폰 메모리 보호)
+  const $ = (id) => document.getElementById(id);
+  const frameImgs = {};                  // id -> Image
+  let current = FRAMES[0].id;
+  const items = [];                      // {id, src(canvas), canvas, ox, oy, frameId}
+
+  // ---------- 프레임 고르기 ----------
+  const loadImage = (src) => new Promise((ok, fail) => {
+    const im = new Image(); im.decoding = "async";
+    im.onload = () => ok(im); im.onerror = fail; im.src = src;
+  });
+  const frameById = (id) => FRAMES.find((f) => f.id === id);
+  const getFrame = async (id) => frameImgs[id] || (frameImgs[id] = await loadImage(frameById(id).src));
+
+  function drawFrameButtons() {
+    $("frames").innerHTML = "";
+    for (const f of FRAMES) {
+      const b = document.createElement("button");
+      b.className = "frame"; b.setAttribute("aria-pressed", f.id === current);
+      b.innerHTML = `<img src="${f.thumb}" alt=""><div class="n">${f.name}</div><div class="t">${f.tip}</div>`;
+      b.onclick = async () => {
+        current = f.id; drawFrameButtons();
+        // 이미 넣은 사진이 있으면 새 프레임으로 다시 씌운다(같은 사진으로 비교하기 좋게)
+        for (const it of items) { it.frameId = current; resetOffset(it); }
+        await renderAll();
+      };
+      $("frames").appendChild(b);
+    }
+  }
+
+  // ---------- 사진 넣기 ----------
+  $("shoot").onclick = () => $("camera").click();
+  $("pick").onclick = () => $("album").click();
+  $("camera").onchange = (e) => addFiles(e.target.files, e.target);
+  $("album").onchange = (e) => addFiles(e.target.files, e.target);
+
+  async function toSourceCanvas(file) {
+    const url = URL.createObjectURL(file);
+    try {
+      const im = await loadImage(url);          // 브라우저가 사진 회전(EXIF)을 반영해 준다
+      const k = Math.min(1, SRC_MAX / Math.max(im.naturalWidth, im.naturalHeight));
+      const c = document.createElement("canvas");
+      c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k);
+      c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+      return c;
+    } finally { URL.revokeObjectURL(url); }
+  }
+
+  async function addFiles(files, input) {
+    if (!files || !files.length) return;
+    $("busy").classList.add("on");
+    try {
+      await getFrame(current);
+      for (const file of files) {
+        let src;
+        try { src = await toSourceCanvas(file); }
+        catch { alert(`${file.name}: 이 사진은 열 수 없어요. (HEIC면 카메라 설정을 '높은 호환성'으로 바꿔 주세요)`); continue; }
+        const it = { id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()),
+                     src, frameId: current, ox: 0, oy: 0 };
+        resetOffset(it); items.unshift(it); addCard(it); await render(it);
+      }
+    } finally { $("busy").classList.remove("on"); input.value = ""; updateEmpty(); }
+  }
+
+  // ---------- 합성 ----------
+  function cover(it) {
+    const w = frameById(it.frameId).win, s = Math.max(w.w / it.src.width, w.h / it.src.height);
+    return { win: w, dw: it.src.width * s, dh: it.src.height * s };
+  }
+  function resetOffset(it) { const { win, dw, dh } = cover(it); it.ox = (win.w - dw) / 2; it.oy = (win.h - dh) / 2; }
+  function clampOffset(it) {
+    const { win, dw, dh } = cover(it);
+    it.ox = Math.min(0, Math.max(win.w - dw, it.ox)); it.oy = Math.min(0, Math.max(win.h - dh, it.oy));
+  }
+  async function render(it) {
+    const fr = await getFrame(it.frameId), { win, dw, dh } = cover(it);
+    const ctx = it.canvas.getContext("2d");
+    ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, OUT_W, OUT_H);
+    ctx.save(); ctx.beginPath(); ctx.rect(win.x, win.y, win.w, win.h); ctx.clip();
+    ctx.drawImage(it.src, win.x + it.ox, win.y + it.oy, dw, dh);   // 창에 꽉 차게 깔고
+    ctx.restore();
+    ctx.drawImage(fr, 0, 0, OUT_W, OUT_H);                          // 프레임을 위에 얹는다
+  }
+  const renderAll = () => Promise.all(items.map(render));
+
+  // ---------- 결과 카드 ----------
+  function addCard(it) {
+    const card = document.createElement("div"); card.className = "card"; card.dataset.id = it.id;
+    const cv = document.createElement("canvas"); cv.width = OUT_W; cv.height = OUT_H; it.canvas = cv;
+    card.appendChild(cv);
+    card.insertAdjacentHTML("beforeend", `<div class="hint">↔ 사진을 밀어서 위치를 맞추세요</div>
+      <div class="row"><button class="btn primary small" data-act="print">🖨️ 인화</button>
+      <button class="btn secondary small" data-act="share">📤 공유·저장</button>
+      <button class="btn small del" data-act="del" aria-label="지우기">✕</button></div>`);
+    card.querySelector('[data-act="print"]').onclick = () => printItem(it);
+    card.querySelector('[data-act="share"]').onclick = () => shareItems([it]);
+    card.querySelector('[data-act="del"]').onclick = () => {
+      items.splice(items.indexOf(it), 1); card.remove(); updateEmpty();
+    };
+    enableDrag(it);
+    $("results").prepend(card);
+  }
+
+  function enableDrag(it) {
+    const cv = it.canvas; let last = null, raf = 0;
+    cv.addEventListener("pointerdown", (e) => { last = { x: e.clientX, y: e.clientY }; cv.setPointerCapture(e.pointerId); });
+    cv.addEventListener("pointermove", (e) => {
+      if (!last) return;
+      const k = OUT_W / cv.getBoundingClientRect().width;      // 화면 px → 인화 px
+      it.ox += (e.clientX - last.x) * k; it.oy += (e.clientY - last.y) * k;
+      last = { x: e.clientX, y: e.clientY }; clampOffset(it);
+      if (!raf) raf = requestAnimationFrame(() => { raf = 0; render(it); });
+    });
+    const end = () => { last = null; };
+    cv.addEventListener("pointerup", end); cv.addEventListener("pointercancel", end);
+  }
+
+  function updateEmpty() {
+    $("empty").hidden = items.length > 0;
+    $("bulk").hidden = items.length < 2;
+  }
+
+  // ---------- 인화·공유 ----------
+  const toBlob = (it) => new Promise((ok) => it.canvas.toBlob(ok, "image/jpeg", 0.95));
+  const stamp = () => { const d = new Date(), p = (n) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`; };
+
+  async function printItem(it) {
+    const blob = await toBlob(it), img = $("print").querySelector("img");
+    if (img.src) URL.revokeObjectURL(img.src);
+    img.src = URL.createObjectURL(blob);
+    await img.decode().catch(() => {});
+    window.print();
+  }
+
+  async function shareItems(list) {
+    const files = [];
+    for (const [i, it] of list.entries()) {
+      files.push(new File([await toBlob(it)], `양촌곶감축제_${stamp()}_${i + 1}.jpg`, { type: "image/jpeg" }));
+    }
+    if (navigator.canShare && navigator.canShare({ files })) {
+      try { await navigator.share({ files, title: "2026 양촌곶감축제" }); return; }
+      catch (e) { if (e.name === "AbortError") return; }
+    }
+    for (const f of files) {             // 공유를 못 하는 브라우저는 내려받기로
+      const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name;
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    }
+  }
+  $("shareAll").onclick = () => shareItems(items.slice().reverse());
+
+  // ---------- 시작 ----------
+  drawFrameButtons(); updateEmpty();
+  FRAMES.forEach((f) => getFrame(f.id).catch(() => {}));      // 프레임 미리 받아 두기
+  if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+    navigator.serviceWorker.register("sw.js").catch(() => {});  // 한 번 열면 인터넷 없이도 동작
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+{
+  "name": "2026 양촌곶감축제 포토존",
+  "short_name": "곶감 포토",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#1f120a",
+  "theme_color": "#2a170c",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
